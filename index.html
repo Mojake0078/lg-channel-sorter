@@ -1187,6 +1187,7 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
       var d = matchOne(dead, r);
       if (d !== null) {
         var c = chById(d);
+        // المشفّر ميتعرضش للاسترجاع إلا لو المستخدم فتح خيار «اسمح بالمشفّر» بنفسه
         var scrambled = !!c.scrambled && !S.allowScrambled;
         var blocked = scrambled || isChristian(c.name) || isChristian(r[1]) || isChristian(r[2]);
         out.push({ st: blocked ? 'blocked' : 'restorable', id: d });
@@ -1488,7 +1489,7 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
     var rest = restorableIds().length;
     var am = $('#btnAddMissing');
     if (am) {
-      am.style.display = rest ? '' : 'none';
+      am.style.display = '';
       am.textContent = 'أضف الناقص (' + rest + ')';
     }
     $('#refstat').textContent = 'مطابق ' + have + ' من ' + tot + ' (' + Math.round(have * 100 / tot) + '%)';
@@ -1808,7 +1809,9 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
         '<button class="item" id="doinsert" style="margin:0">نقل (إدراج)</button>' +
         '</div>' +
         '<p class="s" style="margin:-2px 0 10px">التبديل: هي تاخد الرقم واللي فيه ياخد رقمها. الإدراج: هي تاخد الرقم واللي بعده ينزلوا رقم.</p>') +
-      '<button class="item" id="dodel">' + (isDel ? 'استرجاع القناة' : 'حذف القناة') + '</button>' +
+      (isDel && c.scrambled && !S.allowScrambled
+        ? '<div class="item" style="opacity:.55;justify-content:center">قناة مشفّرة — فعّل «اسمح بالمشفّر» من شيت أضف الناقص</div>'
+        : '<button class="item" id="dodel">' + (isDel ? 'استرجاع القناة' : 'حذف القناة') + '</button>') +
       '<button class="item" id="doskip">' + (S.skipped[id] ? 'إلغاء التخطي' : 'تخطي القناة') + '</button>' +
       '<button class="item" id="doinfo">معلومات القناة</button>' +
       '<button class="close" id="doclose">إغلاق</button>';
@@ -1816,7 +1819,8 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
     openSheet(c.name || '(بدون اسم)', html);
     $('#doclose').onclick = closeSheet;
 
-    $('#dodel').onclick = function () {
+    var delBtn = $('#dodel');
+    if (delBtn) delBtn.onclick = function () {
       var snap = snapshot(); pushUndo(snap);
       if (isDel) {
         S.deleted[id] = false;
@@ -2045,22 +2049,23 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
     if (cnt.scrambled && !S.allowScrambled) {
       warn = '<div class="verdict no" style="font-size:13px;font-weight:600;text-align:start">' +
         'فيه <b>' + cnt.scrambled + '</b> قناة موجودة في ملفك كمدخل محذوف، بس كلها <b>مشفّرة</b> — ' +
-        'وقاعدتك إن المشفّر ميتعرضش للاسترجاع. عشان كده العدد صفر.</div>';
+        'وقاعدتك إن المشفّر ميتعرضش للاسترجاع. عشان كده العدد صفر — لو عايزهم، افتح الخيار اللي تحت.</div>';
     }
 
     openSheet('أضف الناقص (' + ids.length + ')',
       warn +
-      '<p class="s">موجودة في ملفك كمدخلات محذوفة، هترجع بضغطة (تتشال منها deleted و mapType يبقى CUSTOMIZED ورقم جديد).</p>' +
-      (ids.length ? '<div style="max-height:150px;overflow:auto;margin-bottom:10px">' + list + '</div>' : '') +
-      '<button class="item" id="toggleScr" style="' + (S.allowScrambled ? 'background:#2ea043;color:#fff' : '') + '">' +
+      (ids.length ? '<p class="s">موجودة في ملفك كمدخلات محذوفة، هترجع بضغطة (تتشال منها deleted و mapType يبقى CUSTOMIZED ورقم جديد).</p>' : '') +
+      '<button class="item" id="toggleScr" style="' + (S.allowScrambled ? 'background:#2ea043;color:#fff;font-weight:700' : '') + '">' +
       (S.allowScrambled ? '✓ ' : '') + 'اسمح بالقنوات المشفّرة (' + cnt.scrambled + ')</button>' +
+      (ids.length ? '<div style="max-height:150px;overflow:auto;margin-bottom:10px">' + list + '</div>' : '') +
       (ids.length ? '<input type="number" id="startnum" inputmode="numeric" placeholder="ابدأ من رقم (سيبه فاضي = أول رقم فاضي)">' +
         '<button class="item" id="doAddMissing" style="background:#2ea043;color:#fff;font-weight:700">أضف ' + ids.length + ' قناة</button>' : '') +
       '<p class="s">مش هيتلمس ' + cnt.blocked + ' قناة مستثناة (مشفّرة أو مسيحية)، و' + cnt.absent + ' قناة مش في الملف محتاجة بيانات كاملة.</p>' +
       '<button class="close" id="amClose">إلغاء</button>');
 
     $('#amClose').onclick = closeSheet;
-    $('#toggleScr').onclick = function () {
+    var tg = $('#toggleScr');
+    if (tg) tg.onclick = function () {
       S.allowScrambled = !S.allowScrambled;
       S.refState = null; REF.match = null;
       renderRef();
