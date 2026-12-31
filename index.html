@@ -170,6 +170,30 @@ footer {
 .verdict.ok { background: rgba(46,160,67,.15); color: #56d364; }
 .verdict.no { background: rgba(218,54,51,.15); color: #ff8b8b; }
 
+/* ---------- الجديد ---------- */
+.sheet { position: absolute; }
+.vbadge {
+  position: absolute; top: 14px; inset-inline-end: 16px;
+  background: var(--bg3); border: 1px solid var(--line); color: var(--acc);
+  border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700;
+}
+.vbadge2 { color: var(--acc); font-size: 12px; font-weight: 700; background: var(--bg2); border-radius: 999px; padding: 3px 9px; }
+.verlist { max-height: 58vh; overflow: auto; margin: 4px 0 6px; }
+.ver { background: var(--bg3); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+.ver b { color: var(--acc); font-size: 14px; }
+.ver span { display: block; font-size: 13px; color: var(--dim); margin-top: 4px; line-height: 1.5; }
+
+/* ---------- إشعار المرجع (فوق) ---------- */
+#refbanner {
+  position: fixed; top: 10px; inset-inline: 12px; z-index: 210;
+  background: #16351f; color: #7ee787; border: 1px solid #2ea043;
+  border-radius: 12px; padding: 10px 14px; font-size: 13px; font-weight: 700;
+  text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.45);
+  opacity: 0; transform: translateY(-8px); pointer-events: none;
+  transition: opacity .22s ease, transform .22s ease;
+}
+#refbanner.on { opacity: 1; transform: none; }
+
 /* ---------- toast ---------- */
 #toast {
   position: fixed; bottom: 88px; inset-inline: 16px; z-index: 200;
@@ -283,16 +307,15 @@ footer {
     <div class="tools">
       <button class="btn primary" id="btnAddMissing" style="display:none">أضف الناقص</button>
       <button class="btn" id="btnSource" style="flex:0 0 auto;padding:12px 10px;font-size:13px">المصدر</button>
-      <button class="btn" id="btnLoadRef" style="flex:0 0 auto;padding:12px 10px;font-size:13px">مرجع محدّث</button>
+      <button class="btn" id="btnLoadRef" style="flex:0 0 auto;padding:12px 10px;font-size:13px">حدّث المرجع</button>
       <input type="file" id="refFile" accept=".json,application/json" style="display:none">
     </div>
   </div>
 
+  <div id="refsrcline" class="note" style="display:none;margin:0 14px 8px">—</div>
   <div id="list"></div>
   <div id="reflist" style="display:none"></div>
-  <div id="refnote" class="note" style="display:none">
-    المصدر: قايمة النايل سات على masrawysat.com/chs/nilesat.php بتاريخ 2026-12-31. الباقات من تصنيف القايمة نفسها، مش من ملف صن بلاس.
-  </div>
+  <div id="refnote" class="note" style="display:none"></div>
 
   <footer id="footer">
     <button class="btn" id="btnUndo">تراجع</button>
@@ -309,6 +332,7 @@ footer {
 </div>
 
 <div class="sheet-wrap" id="sheet"></div>
+<div id="refbanner"></div>
 <div id="toast"></div>
 <div id="busy">لحظة…</div>
 
@@ -1440,8 +1464,101 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
     sel.value = String(REF.pkg);
   }
 
+
+  /* ---------- تحديث المرجع من النت (زرار المستخدم) ---------- */
+  function applyRefData(d, sourceLabel, kind) {
+    if (!d || !Array.isArray(d.channels) || !d.channels.length) throw new Error('الملف مش فيه channels');
+    var meta = d.meta || {};
+    // تاريخ المرجع = تاريخ القايمة نفسها. مفيش تخمين: order_date ← generated_at ← «غير معروف»
+    var raw = meta.order_date || d.order_date || d.date || '';
+    var gen = String(meta.generated_at || d.generated_at || '').slice(0, 10);
+    if (!raw && gen) raw = gen;
+    var date = raw || 'غير معروف';
+    var pkgs = [], pi = Object.create(null), rows = [];
+    d.channels.forEach(function (c) {
+      var p = c.package || '—';
+      if (!(p in pi)) { pi[p] = pkgs.length; pkgs.push(p); }
+      rows.push([c.ref_no, c.name_ar || '', c.name_en || '', c.freq, pi[p], c.program_num || 0, c.tsid || 0]);
+    });
+    window.REF = { d: date, raw: raw, g: gen, s: meta.order_source || sourceLabel || '', p: pkgs, c: rows, k: kind || 'builtin' };
+    REF.pkg = -1; REF.match = null; S.refState = null;
+    fillPkgs();
+    renderRefSource();
+    if (S.doc) renderRef();
+    return rows.length;
+  }
+
+  /* بصمة المرجع: التاريخ + عدد القنوات + بصمة المحتوى — عشان نعرف إذا اللي نزّلناه جديد فعلًا */
+  function refFp() {
+    if (!window.REF || !window.REF.c) return '';
+    var rows = window.REF.c, h = 2166136261;
+    var str = (window.REF.d || '') + '|' + rows.length + '|';
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      str += r[0] + '\u0001' + (r[1] || '') + '\u0001' + r[3] + '\u0002';
+    }
+    for (var j = 0; j < str.length; j++) { h ^= str.charCodeAt(j); h = (h * 16777619) >>> 0; }
+    return str.length + ':' + h.toString(16);
+  }
+
+  /* إشعار خفيف فوق — بيختفي لوحده، مش بيقفل الشغل ولا بيعطّل حاجة */
+  var refBannerTimer = null;
+  function refBanner(msg) {
+    var b = $('#refbanner');
+    if (!b) return;
+    b.innerHTML = msg;
+    b.classList.add('on');
+    clearTimeout(refBannerTimer);
+    refBannerTimer = setTimeout(function () { b.classList.remove('on'); }, 4500);
+  }
+  function refDateHtml() { return '<bdi dir="ltr">' + esc(window.REF.d || '—') + '</bdi>'; }
+  function refUpdatedToast(n) {
+    refBanner('اتحدّث المرجع · ' + refDateHtml() + ' · ' + n + ' قناة');
+  }
+
+  /* تحميل المرجع في الخلفية — صامت تمامًا لو فشل، ومش بيعطّل فتح الملف */
+  function refreshRef(opts) {
+    opts = opts || {};
+    var silent = !!opts.silent;
+    var url = './reference.json?t=' + Date.now();
+    var before = refFp();
+    fetch(url, { cache: 'no-store' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        var meta = (d && d.meta) || {};
+        var newDate = meta.order_date || d.order_date || d.date || '';
+        var cur = (window.REF && window.REF.raw) || '';
+        if (/^\d{4}-\d{2}-\d{2}$/.test(newDate) && /^\d{4}-\d{2}-\d{2}$/.test(cur) && newDate < cur) return;   // المدمج أحدث، نسيب المدمج
+        var n = applyRefData(d, 'المرجع من الموقع', 'net');
+        var changed = refFp() !== before;
+        // أوتوماتيك: إشعار بس لو المرجع اتغيّر فعلًا. يدوي: المستخدم دوس، لازم يشوف نتيجة
+        if (changed) refUpdatedToast(n);
+        else if (!silent) refBanner('المرجع محدّث بالفعل · ' + refDateHtml() + ' · ' + n + ' قناة');
+      })
+      .catch(function (e) {
+        // فشل التحميل: مفيش أي إشعار في الحالتين
+      });
+  }
+
+  /* سطر ثابت في تاب المرجع: تاريخ المرجع + مصدره الفعلي */
+  function renderRefSource() {
+    var el = $('#refsrcline');
+    if (!el || !window.REF) return;
+    var k = window.REF.k || 'builtin';
+    var lbl = k === 'net' ? 'محدّث من النت' : (k === 'file' ? 'من ملف على الجهاز' : 'مدمج');
+    var html = 'المرجع: <bdi dir="ltr">' + esc(window.REF.d || '—') + '</bdi>';
+    if (k !== 'builtin' && window.REF.g && window.REF.g !== window.REF.d) {
+      html += ' · اتحدّث: <bdi dir="ltr">' + esc(window.REF.g) + '</bdi>';
+    }
+    html += ' — ' + esc(lbl) + ' · <span style="opacity:.75">' + ((window.REF.c && window.REF.c.length) || 0) + ' قناة</span>';
+    el.innerHTML = html;
+  }
+
   function renderRef() {
-    if (!window.REF) return;
+    if (!window.REF || !S.doc) return;
     var host = $('#reflist');
     if (S.refState === null || S.refState === undefined) { S.refState = computeRefState(); REF.match = null; }
     if (REF.match === null) REF.match = S.refState.map(function (x) { return x.st === 'have' ? x.id : null; });
@@ -1493,6 +1610,12 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
       am.textContent = 'أضف الناقص (' + rest + ')';
     }
     $('#refstat').textContent = 'مطابق ' + have + ' من ' + tot + ' (' + Math.round(have * 100 / tot) + '%)';
+    renderRefSource();
+    var note = $('#refnote');
+    if (note && window.REF) {
+      note.innerHTML = 'المصدر: ' + esc(window.REF.s || 'قايمة النايل سات') +
+        ' · تاريخ المرجع: <b>' + esc(window.REF.d || '—') + '</b>. الباقات من تصنيف القايمة نفسها، مش من ملف صن بلاس.';
+    }
   }
 
   function setTab(mode) {
@@ -1506,9 +1629,10 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
     $('#list').style.display = isRef ? 'none' : '';
     $('#reflist').style.display = isRef ? '' : 'none';
     $('#refnote').style.display = isRef ? '' : 'none';
+    if ($('#refsrcline')) $('#refsrcline').style.display = isRef ? '' : 'none';
     $('#footer').style.display = isRef ? 'none' : 'flex';
     $('#filetools').style.display = isRef ? 'none' : 'flex';
-    if (isRef) renderRef(); else render();
+    if (isRef) { renderRefSource(); renderRef(); } else render();
   }
 
   function goToChannel(id) {
@@ -1665,7 +1789,11 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
         '<button class="close" id="closesrc">إغلاق</button>');
       $('#closesrc').onclick = closeSheet;
     });
-    $('#btnLoadRef').addEventListener('click', function () { $('#refFile').click(); });
+    $('#btnLoadRef').addEventListener('click', function () { refreshRef({ silent: false }); });
+    renderRefSource();   // السطر الثابت: مدمج لحد ما تحميل الشبكة ينجح
+    maybeShowChangelog();   // popup «الجديد» — مرة واحدة بعد كل نسخة
+    // تحميل المرجع أوتوماتيك في الخلفية — من غير ما يستنى أو يعطّل أي حاجة
+    setTimeout(function () { refreshRef({ silent: true }); }, 400);
     $('#refFile').addEventListener('change', function (e) {
       var f = e.target.files && e.target.files[0];
       if (!f) return;
@@ -1673,17 +1801,8 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
       fr.onload = function () {
         try {
           var d = JSON.parse(fr.result);
-          if (!d || !Array.isArray(d.channels) || !d.channels.length) throw new Error('الملف مش فيه channels');
-          window.REF = { d: (d.meta && d.meta.order_date) || '', s: (d.meta && d.meta.order_source) || '', p: [], c: [] };
-          var pi = {};
-          d.channels.forEach(function (c) {
-            var p = c.package || '—';
-            if (!(p in pi)) { pi[p] = window.REF.p.length; window.REF.p.push(p); }
-            window.REF.c.push([c.ref_no, c.name_ar || '', c.name_en || '', c.freq, pi[p], c.program_num || 0, c.tsid || 0]);
-          });
-          REF.pkg = -1; REF.match = null; S.refState = null;
-          fillPkgs(); renderRef();
-          toast('اتحدّث المرجع: ' + window.REF.c.length + ' قناة');
+          var n = applyRefData(d, 'ملف من الجهاز', 'file');
+          toast('اتحدّث المرجع: ' + n + ' قناة · ' + window.REF.d);
         } catch (err) {
           openSheet('مشكلة في ملف المرجع', '<div class="verdict no">' + esc(err.message) + '</div>' +
             '<button class="close" id="closereferr">إغلاق</button>');
@@ -1962,6 +2081,40 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
   }
 
 
+  /* ---------------- الجديد (سجل النسخ) ---------------- */
+  var APP_VER = 7;
+  var CHANGELOG = [
+    ['v7', '«أضف الناقص»، حذف وتخطي المحدد، نسخ احتياطية تلقائية، زر الفروق، تصدير CSV، تحديث المرجع أوتوماتيك مع إشعار.'],
+    ['v6', 'تاب «المرجع»: قايمة النايل سات من مصراوي سات مع مقارنة بملفك.'],
+    ['v5', 'خانة «جديد» في الهيدر مع فلتر.'],
+    ['v4', 'تحديد متعدد ونقل كتلة كاملة مرة واحدة.'],
+    ['v3', '«نقل (إدراج)»: نقل بدون تبديل، واللي في الطريق بيتزحزح.'],
+    ['v2', 'إصلاح جوهري: الترتيب بقى بأرقام القنوات الحقيقية (majorNumber) مش بترتيب الملف، والنقل بقى تبديل أرقام.'],
+    ['v1', 'أول نسخة: فتح ملف TLL، عرض القنوات، ترتيب، حذف واسترجاع، تخطي، فلاتر، تصدير مع فحص إلزامي.']
+  ];
+
+  function openChangelog() {
+    var html = '<div class="vbadge">الإصدار ' + APP_VER + '</div><div class="verlist">';
+    CHANGELOG.forEach(function (e) {
+      html += '<div class="ver"><b>' + esc(e[0]) + '</b><span>' + esc(e[1]) + '</span></div>';
+    });
+    html += '</div><button class="close" id="vClose">تم</button>';
+    openSheet('الجديد', html);
+    $('#vClose').onclick = function () {
+      try { localStorage.setItem('lgapp.ver', String(APP_VER)); } catch (err) {}
+      closeSheet();
+    };
+    $('#sheet').onclick = function (e) { if (e.target.id === 'sheet') { try { localStorage.setItem('lgapp.ver', String(APP_VER)); } catch (err) {} closeSheet(); } };
+  }
+
+  /* بيفتح مرة واحدة بس بعد كل نسخة جديدة */
+  function maybeShowChangelog() {
+    var seen = null;
+    try { seen = localStorage.getItem('lgapp.ver'); } catch (err) {}
+    if (seen === String(APP_VER)) return;
+    setTimeout(function () { openChangelog(); }, 500);
+  }
+
   /* ---------------- أدوات ---------------- */
   function openToolsSheet() {
     var bks = loadBk();
@@ -1969,6 +2122,8 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
       '<button class="item" id="tDiffs">الفروق بين ملفي والمرجع</button>' +
       '<button class="item" id="tCsv">تصدير قايمة قنواتي (CSV)</button>' +
       '<button class="item" id="tBackup">النسخ الاحتياطية (' + bks.length + ')</button>' +
+      '<button class="item" id="tNew"><span style="flex:1;text-align:start">الجديد</span>' +
+        '<span class="vbadge2">الإصدار ' + APP_VER + '</span></button>' +
       '<p class="s" style="margin-top:12px">التطبيق بيحفظ نسخة احتياطية تلقائيًا قبل كل تصدير (آخر ٥ نسخ، متخزنة على جهازك بس).</p>' +
       '<button class="close" id="tClose">إغلاق</button>';
     openSheet('أدوات', html);
@@ -1976,6 +2131,7 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
     $('#tDiffs').onclick = openDiffs;
     $('#tCsv').onclick = function () { closeSheet(); exportCsv(); };
     $('#tBackup').onclick = openBackups;
+    $('#tNew').onclick = openChangelog;
   }
 
   function openBackups() {
