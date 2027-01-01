@@ -186,6 +186,61 @@ footer {
 /* ---------- صفوف المقارنة ---------- */
 .cmprow { padding: 8px 10px; background: var(--bg3); border-radius: 10px; margin-bottom: 6px; font-size: 13px; }
 
+/* ---------- زرار وشاشة «إزاي تستخدمه» ---------- */
+.helpbtn {
+  flex: 0 0 auto; width: 34px; height: 34px; border-radius: 999px;
+  background: var(--bg3); border: 1px solid var(--line); color: var(--txt);
+  font-size: 17px; font-weight: 700; line-height: 1;
+}
+.helpwrap {
+  position: fixed; inset: 0; z-index: 400; background: var(--bg);
+  display: none; flex-direction: column;
+}
+.helpwrap.on { display: flex; }
+.helpbar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; background: var(--bg2); border-bottom: 1px solid var(--line);
+  position: sticky; top: 0;
+}
+.helpbar .htitle { flex: 1; font-weight: 700; font-size: 17px; }
+.helpbar .hclose {
+  width: 36px; height: 36px; border-radius: 999px; background: var(--bg3);
+  border: 1px solid var(--line); font-size: 16px;
+}
+.helpbody { flex: 1; overflow: auto; padding: 14px 14px 48px; max-width: 640px; margin: 0 auto; width: 100%; }
+.warnbox {
+  background: rgba(210,153,34,.12); border: 1px solid rgba(210,153,34,.55);
+  border-radius: var(--r); padding: 12px 14px; font-size: 14px; color: #e3b341;
+  margin-bottom: 14px;
+}
+.warnbox b { color: #ffd479; }
+.warnbox ul { margin: 8px 0 0; padding-inline-start: 18px; }
+.warnbox li { margin: 5px 0; color: #e6edf3; }
+.warnbox li b { color: #ffd479; }
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: none; }
+.steps li {
+  position: relative; background: var(--bg2); border: 1px solid var(--line);
+  border-radius: var(--r); padding: 12px 14px 12px 14px; margin-bottom: 10px;
+  font-size: 15px;
+}
+.steps li .n {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; border-radius: 999px; background: var(--acc);
+  color: #fff; font-size: 13px; font-weight: 700; margin-inline-end: 8px;
+  vertical-align: middle;
+}
+.steps li b { font-size: 15px; }
+.steps li p { margin: 6px 0 0; font-size: 14px; line-height: 1.75; color: var(--dim); }
+.steps li p b { color: var(--txt); font-size: 14px; }
+.okbtn {
+  width: 100%; background: var(--acc); color: #fff; font-weight: 700;
+  padding: 15px; border-radius: 12px; margin-top: 6px;
+}
+.nvm {
+  width: 100%; background: var(--bg3); color: var(--dim); font-weight: 700;
+  padding: 13px; border-radius: 12px; margin-top: 10px;
+}
+
 /* ---------- الجديد ---------- */
 .sheet { position: absolute; }
 .vbadge {
@@ -289,6 +344,7 @@ footer {
     <div class="hrow">
       <div class="ttl" id="fname">—</div>
       <div class="ttl" id="fcount" style="flex:0 0 auto;color:#8b98a5;font-weight:400;font-size:13px"></div>
+      <button id="btnHelp" class="helpbtn" title="إزاي أستخدمه" aria-label="إزاي أستخدمه">؟</button>
     </div>
     <div class="tabs">
       <button class="tab on" id="tabFile">ملفي</button>
@@ -352,6 +408,49 @@ footer {
 </div>
 
 <input type="file" id="cmpFile" accept=".TLL,application/octet-stream" style="display:none">
+<div id="help" class="helpwrap">
+  <div class="helpbar">
+    <div class="htitle">إزاي تستخدمه</div>
+    <button id="helpClose" class="hclose" aria-label="إغلاق">✕</button>
+  </div>
+  <div class="helpbody">
+    <div class="warnbox">
+      <b>تلات حاجات لو غلطت في واحدة منهم، الشاشة مش هتقرا الملف:</b>
+      <ul>
+        <li>اسم الملف بالظبط: <b dir="ltr">GlobalClone00001.TLL</b></li>
+        <li>الملف جوّه فولدر اسمه <b dir="ltr">LG_TV</b> في جذر الفلاشة</li>
+        <li>الفلاشة معمولة <b>FAT32</b></li>
+      </ul>
+    </div>
+
+    <ol class="steps">
+      <li><span class="n">١</span><b>إيه ده أصلاً</b>
+        <p>تطبيق بيترتب قنوات شاشة LG من الموبايل. بيشتغل أوفلاين، وملف قنواتك مش بيطلع من جهازك ولا بيترفع لأي سيرفر.</p></li>
+
+      <li><span class="n">٢</span><b>طلّع ملف قنواتك من الشاشة</b>
+        <p>من ريموت الشاشة: الإعدادات ← القنوات ← نسخ القنوات ← على USB. الملف اللي بيتولد اسمه لازم يكون <b dir="ltr">GlobalClone00001.TLL</b>.</p></li>
+
+      <li><span class="n">٣</span><b>جهّز الفلاشة</b>
+        <p>فلاشة معمولة FAT32. اعمل فولدر في جذر الفلاشة اسمه <b dir="ltr">LG_TV</b>، وحط الملف جوّاه بالاسم ده بالظبط.</p></li>
+
+      <li><span class="n">٤</span><b>افتح الملف في التطبيق</b>
+        <p>دوس «اختار ملف القنوات» واختار الملف من موبايلك. هتلاقي قنواتك ظهرت بالأرقام الحقيقية اللي على الشاشة.</p></li>
+
+      <li><span class="n">٥</span><b>رتّب زي ما تحب</b>
+        <p>اسحب القناة أو استخدم «نقل» من علامة ⋯. تقدر تنقل مجموعة قنوات مرة واحدة، تحذف قناة (بترجع بنفس رقمها)، وتشوف «جديد» و«ناقصة» من تاب «المرجع» وتضيف الناقص. فيه كمان كشف المكرر وتعليم «مش شغالة».</p></li>
+
+      <li><span class="n">٦</span><b>صدّر الملف</b>
+        <p>دوس «تصدير الملف». التطبيق هيعرض تقرير قبل التصدير (اتضافت/اتشالت/اتنقلت/اتغيّر اسمها) — اقراه الأول، وبعدها بينزّل ملف بنفس الاسم <b dir="ltr">GlobalClone00001.TLL</b>.</p></li>
+
+      <li><span class="n">٧</span><b>رجّعه للشاشة</b>
+        <p>حط الملف على الفلاشة بنفس الاسم وفي نفس فولدر <b dir="ltr">LG_TV</b>، واركب الفلاشة في الشاشة: الإعدادات ← القنوات ← نسخ القنوات ← من USB.</p></li>
+    </ol>
+
+    <button id="helpNoMore" class="nvm">متظهرش تاني</button>
+    <button id="helpOk" class="okbtn">تمام، فهمت</button>
+  </div>
+</div>
+
 <div class="sheet-wrap" id="sheet"></div>
 <div id="refbanner"></div>
 <div id="toast"></div>
@@ -1161,6 +1260,24 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
     }, 30);
   }
 
+  /* ---------- شاشة «إزاي تستخدمه» ---------- */
+  var HELP_KEY = 'lgapp.helpSeen';
+  function helpSeen() { try { return !!localStorage.getItem(HELP_KEY); } catch (e) { return true; } }
+  function markHelpSeen() { try { localStorage.setItem(HELP_KEY, '1'); } catch (e) {} }
+  function openHelp() {
+    var el = $('#help');
+    if (!el) return;
+    el.classList.add('on');
+    el.scrollTop = 0;
+    var body = el.querySelector('.helpbody');
+    if (body) body.scrollTop = 0;
+  }
+  function closeHelp() {
+    var el = $('#help');
+    if (el) el.classList.remove('on');
+    markHelpSeen();
+  }
+
   function showError(err) {
     openSheet('مشكلة في الملف',
       '<div class="verdict no">' + esc(err.message || String(err)) + '</div>' +
@@ -1928,9 +2045,19 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
         '<button class="close" id="closesrc">إغلاق</button>');
       $('#closesrc').onclick = closeSheet;
     });
+    $('#btnHelp').addEventListener('click', openHelp);
+    $('#helpClose').addEventListener('click', function () { closeHelp(); maybeShowChangelog(); });
+    $('#helpOk').addEventListener('click', function () { closeHelp(); maybeShowChangelog(); });
+    $('#helpNoMore').addEventListener('click', function () {
+      closeHelp();
+      toast('تمام — تقدر تفتحه في أي وقت من زرار «؟»');
+      maybeShowChangelog();
+    });
     $('#btnLoadRef').addEventListener('click', function () { refreshRef({ silent: false }); });
     renderRefSource();   // السطر الثابت: مدمج لحد ما تحميل الشبكة ينجح
-    maybeShowChangelog();   // popup «الجديد» — مرة واحدة بعد كل نسخة
+    // أول فتح: شاشة «إزاي تستخدمه» الأول، وبعدها popup «الجديد»
+    if (!helpSeen()) setTimeout(openHelp, 600);
+    else maybeShowChangelog();
     // تحميل المرجع أوتوماتيك في الخلفية — من غير ما يستنى أو يعطّل أي حاجة
     setTimeout(function () { refreshRef({ silent: true }); }, 400);
     $('#refFile').addEventListener('change', function (e) {
@@ -2254,8 +2381,9 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
 
 
   /* ---------------- الجديد (سجل النسخ) ---------------- */
-  var APP_VER = 8;
+  var APP_VER = 9;
   var CHANGELOG = [
+    ['v9', 'شاشة «إزاي تستخدمه»: شرح مرقّم من طلوع الملف من الشاشة لحد رجوعه تاني، مع تحذيرات الاسم والفولدر والفورمات.'],
     ['v8', 'حفظ تلقائي للمشروع، نسخة احتياطية تنزل كملف، ترتيب باقة ككتلة من تاب المرجع، بحث برقم القناة، مقارنة بملف TLL تاني، تعليم «مش شغالة» مع فلتر وحذف جماعي، كشف المكرر، ملء الفراغات في الترقيم، تغيير اسم القناة، وتقرير قبل التصدير.'],
     ['v7', '«أضف الناقص»، حذف وتخطي المحدد، نسخ احتياطية تلقائية، زر الفروق، تصدير CSV، تحديث المرجع أوتوماتيك مع إشعار.'],
     ['v6', 'تاب «المرجع»: قايمة النايل سات من مصراوي سات مع مقارنة بملفك.'],
