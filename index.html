@@ -186,6 +186,18 @@ footer {
 /* ---------- صفوف المقارنة ---------- */
 .cmprow { padding: 8px 10px; background: var(--bg3); border-radius: 10px; margin-bottom: 6px; font-size: 13px; }
 
+.helpstart {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; background: var(--bg2); border: 1px solid var(--line);
+  color: var(--txt); font-size: 15px; font-weight: 700;
+  padding: 15px 14px; border-radius: var(--r); text-align: center;
+}
+.helpstart .q {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 999px; background: var(--bg3);
+  border: 1px solid var(--line); color: var(--acc); font-size: 15px;
+}
+
 /* ---------- زرار وشاشة «إزاي تستخدمه» ---------- */
 .helpbtn {
   flex: 0 0 auto; width: 34px; height: 34px; border-radius: 999px;
@@ -318,6 +330,10 @@ footer {
   <label class="pick">اختار ملف القنوات
     <input type="file" id="pick" accept=".TLL,.tll,.xml,application/octet-stream,text/xml">
   </label>
+
+  <button id="btnHelpStart" class="helpstart">
+    <span class="q">؟</span> إزاي أستخدمه — شرح خطوة خطوة
+  </button>
 
   <div class="note">
     <b>الملف مش بيطلع من موبايلك.</b>
@@ -2046,6 +2062,7 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
       $('#closesrc').onclick = closeSheet;
     });
     $('#btnHelp').addEventListener('click', openHelp);
+    $('#btnHelpStart').addEventListener('click', openHelp);
     $('#helpClose').addEventListener('click', function () { closeHelp(); maybeShowChangelog(); });
     $('#helpOk').addEventListener('click', function () { closeHelp(); maybeShowChangelog(); });
     $('#helpNoMore').addEventListener('click', function () {
@@ -2381,8 +2398,9 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
 
 
   /* ---------------- الجديد (سجل النسخ) ---------------- */
-  var APP_VER = 9;
+  var APP_VER = 9.1;
   var CHANGELOG = [
+    ['v9.1', 'زرار «إزاي أستخدمه» بقى في شاشة البداية كمان، عشان أي حد يستقبل اللينك يفتح الشرح قبل ما يكون معاه ملف.'],
     ['v9', 'شاشة «إزاي تستخدمه»: شرح مرقّم من طلوع الملف من الشاشة لحد رجوعه تاني، مع تحذيرات الاسم والفولدر والفورمات.'],
     ['v8', 'حفظ تلقائي للمشروع، نسخة احتياطية تنزل كملف، ترتيب باقة ككتلة من تاب المرجع، بحث برقم القناة، مقارنة بملف TLL تاني، تعليم «مش شغالة» مع فلتر وحذف جماعي، كشف المكرر، ملء الفراغات في الترقيم، تغيير اسم القناة، وتقرير قبل التصدير.'],
     ['v7', '«أضف الناقص»، حذف وتخطي المحدد، نسخ احتياطية تلقائية، زر الفروق، تصدير CSV، تحديث المرجع أوتوماتيك مع إشعار.'],
@@ -2413,6 +2431,8 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
     var seen = null;
     try { seen = localStorage.getItem('lgapp.ver'); } catch (err) {}
     if (seen === String(APP_VER)) return;
+    // أول زيارة خالص: مفيش نسخة قديمة — الشرح أهم من «الجديد»
+    if (seen === null) { try { localStorage.setItem('lgapp.ver', String(APP_VER)); } catch (err) {} return; }
     setTimeout(function () { openChangelog(); }, 500);
   }
 
