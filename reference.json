@@ -3,7 +3,7 @@
   "purpose": "reference channel order for the LG UN7440PVA channel-list comparison tab",
   "order_source": "masrawysat.com/chs/nilesat.php",
   "order_date": "2027-01-01",
-  "generated_at": "2027-01-01T03:52:56+02:00",
+  "generated_at": "2027-01-01T11:34:17+02:00",
   "total": 1258,
   "note": "program_num/tsid come from the Sunplus .sdx (Nile Sat AR, file dated 1-3-2025) and KingOfSat pos-7W/8W; the masrawysat list itself publishes neither, so they stay null when no source matched. package = the category column of the masrawysat list (the .sdx favourite lists are empty). match_key states which key matched the channel to the user file.",
   "sid_tsid_source": "Sunplus .sdx (Nile Sat AR, 1-3-2025) + KingOfSat pos-7W/8W",
@@ -20,6 +20,17 @@
    },
    "with_program_num": 1021,
    "packages": 55
+  },
+  "revision": "fixed-1",
+  "revision_note": "2027-01-01 correction pass: filled SIDs for the four channels that changed on 11747 V / 11785 V (5 World = CBC Sofra slot 1804/18; Mix Bel Araby = CBC Drama slot 1805/18; SHOW TV = Sudan TV slot 103/1; Mix confirmed 1809/18), left KURDMAX program_num null because no published SID exists for its new 11747 V slot, added renamed_from for the three renames, and re-ran matching with SID-first keys so renamed channels match the user file by SID.",
+  "matched": 1149,
+  "matched_pct": 91.3,
+  "match_keys": {
+   "freq+sid+tsid": 470,
+   "sid+tsid": 284,
+   "name": 122,
+   "freq+name": 273,
+   "unmatched": 109
   }
  },
  "channels": [
@@ -3523,7 +3534,8 @@
    "matched": true,
    "his_number": 91,
    "source": "masrawysat.com/chs/nilesat.php",
-   "source_date": "2027-01-01"
+   "source_date": "2027-01-01",
+   "program_num_source": "confirmed SID 1809 / TSID 18 (KingOfSat, LyngSat, tarddat scan 2027-01-01)"
   },
   {
    "ref_no": 207,
@@ -3687,13 +3699,21 @@
    "sr": 27500,
    "package": "قنوات أفلام أجنبية",
    "type": "📺 تليفزيون",
-   "program_num": null,
-   "tsid": null,
-   "match_key": null,
-   "matched": false,
-   "his_number": null,
+   "program_num": 1804,
+   "tsid": 18,
+   "match_key": "freq+programNum+tsid",
+   "matched": true,
+   "his_number": 221,
    "source": "masrawysat.com/chs/nilesat.php",
-   "source_date": "2027-01-01"
+   "source_date": "2027-01-01",
+   "program_num_source": "renamed from CBC Sofra; SID 1804 / TSID 18 per KingOfSat 11784.90 V (2026-12-30)",
+   "renamed_from": {
+    "name_ar": "سي بي سي سفرة",
+    "name_en": "CBC Sofra",
+    "program_num": 1804,
+    "tsid": 18,
+    "evidence": "masrawysat news log: CBC Sofra renamed to 5 World on 11785 V"
+   }
   },
   {
    "ref_no": 217,
@@ -7376,13 +7396,14 @@
    "sr": 27500,
    "package": "العراق",
    "type": "📺 تليفزيون",
-   "program_num": 7008,
-   "tsid": 70,
-   "match_key": "programNum+tsid",
+   "program_num": null,
+   "tsid": 1,
+   "match_key": "normalized_name",
    "matched": true,
    "his_number": 487,
    "source": "masrawysat.com/chs/nilesat.php",
-   "source_date": "2027-01-01"
+   "source_date": "2027-01-01",
+   "program_num_source": "new on 11747 V; no published SID yet (was 7008/TSID 70 on the 12728 mux)"
   },
   {
    "ref_no": 434,
@@ -9824,13 +9845,21 @@
    "sr": 27500,
    "package": "السودان",
    "type": "📺 تليفزيون",
-   "program_num": 7007,
-   "tsid": 70,
-   "match_key": "programNum+tsid",
+   "program_num": 103,
+   "tsid": 1,
+   "match_key": "freq+programNum+tsid",
    "matched": true,
-   "his_number": 486,
+   "his_number": 707,
    "source": "masrawysat.com/chs/nilesat.php",
-   "source_date": "2027-01-01"
+   "source_date": "2027-01-01",
+   "program_num_source": "renamed from Sudan TV; SID 103 / TSID 1 per KingOfSat 11746.50 V (2026-12-31)",
+   "renamed_from": {
+    "name_ar": "تلفزيون السودان",
+    "name_en": "Sudan TV",
+    "program_num": 103,
+    "tsid": 1,
+    "evidence": "masrawysat news log: Sudan TV renamed to SHOW TV on 11747 V"
+   }
   },
   {
    "ref_no": 578,
@@ -15859,13 +15888,21 @@
    "sr": 27500,
    "package": "قنوات مكررة",
    "type": "📺 تليفزيون",
-   "program_num": null,
-   "tsid": null,
-   "match_key": "normalized_name",
+   "program_num": 1805,
+   "tsid": 18,
+   "match_key": "freq+programNum+tsid",
    "matched": true,
-   "his_number": 736,
+   "his_number": 131,
    "source": "masrawysat.com/chs/nilesat.php",
-   "source_date": "2027-01-01"
+   "source_date": "2027-01-01",
+   "program_num_source": "renamed from CBC Drama; SID 1805 / TSID 18 per KingOfSat 11784.90 V (2026-12-30)",
+   "renamed_from": {
+    "name_ar": "سي بي سي دراما",
+    "name_en": "CBC Drama",
+    "program_num": 1805,
+    "tsid": 18,
+    "evidence": "masrawysat news log: CBC Drama renamed to Mix Bel Araby on 11785 V"
+   }
   },
   {
    "ref_no": 933,
