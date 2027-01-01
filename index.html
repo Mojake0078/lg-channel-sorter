@@ -170,6 +170,22 @@ footer {
 .verdict.ok { background: rgba(46,160,67,.15); color: #56d364; }
 .verdict.no { background: rgba(218,54,51,.15); color: #ff8b8b; }
 
+.badge.b-broken { background: rgba(255,140,0,.18); color: #ffa657; }
+/* ---------- سطر الشغل المحفوظ ---------- */
+#savedstrip {
+  display: flex; gap: 8px; align-items: center;
+  margin: 0 14px 8px; padding: 10px 12px; border-radius: 12px;
+  background: rgba(47,129,247,.12); border: 1px solid rgba(47,129,247,.4);
+  color: #9dc4ff; font-size: 13px;
+}
+#savedstrip button {
+  flex: 0 0 auto; background: var(--bg3); color: var(--acc); font-weight: 700;
+  border-radius: 10px; padding: 8px 10px; font-size: 12px;
+}
+
+/* ---------- صفوف المقارنة ---------- */
+.cmprow { padding: 8px 10px; background: var(--bg3); border-radius: 10px; margin-bottom: 6px; font-size: 13px; }
+
 /* ---------- الجديد ---------- */
 .sheet { position: absolute; }
 .vbadge {
@@ -281,7 +297,7 @@ footer {
     </div>
     <div class="stats" id="stats"></div>
     <div class="tools" id="filetools">
-      <input class="search" id="q" type="search" placeholder="ابحث بالاسم أو التردد" autocomplete="off">
+      <input class="search" id="q" type="search" placeholder="ابحث بالاسم أو الرقم أو التردد" autocomplete="off">
       <button class="btn" id="btnSelect" style="flex:0 0 auto;padding:10px 14px;font-size:14px">تحديد</button>
     </div>
     <div class="chips" id="filechips">
@@ -290,6 +306,7 @@ footer {
       <button class="chip" data-f="radio">راديو</button>
       <button class="chip" data-f="deleted">محذوفة</button>
       <button class="chip" data-f="new">جديد <b id="newN">0</b></button>
+      <button class="chip" data-f="broken">مش شغالة</button>
     </div>
   </header>
 
@@ -306,6 +323,7 @@ footer {
     </div>
     <div class="tools">
       <button class="btn primary" id="btnAddMissing" style="display:none">أضف الناقص</button>
+      <button class="btn" id="btnPkgMove" style="display:none;flex:1 1 100%">نقل الباقة ككتلة</button>
       <button class="btn" id="btnSource" style="flex:0 0 auto;padding:12px 10px;font-size:13px">المصدر</button>
       <button class="btn" id="btnLoadRef" style="flex:0 0 auto;padding:12px 10px;font-size:13px">حدّث المرجع</button>
       <input type="file" id="refFile" accept=".json,application/json" style="display:none">
@@ -313,6 +331,7 @@ footer {
   </div>
 
   <div id="refsrcline" class="note" style="display:none;margin:0 14px 8px">—</div>
+  <div id="savedstrip" style="display:none"></div>
   <div id="list"></div>
   <div id="reflist" style="display:none"></div>
   <div id="refnote" class="note" style="display:none"></div>
@@ -328,9 +347,11 @@ footer {
     <button class="btn" id="btnSelCancel" style="flex:0 0 auto">إلغاء</button>
     <button class="btn" id="btnSelDel" style="flex:1 1 45%">حذف المحدد</button>
     <button class="btn" id="btnSelSkip" style="flex:1 1 45%">تخطي المحدد</button>
+    <button class="btn" id="btnSelBroken" style="flex:1 1 45%">مش شغالة</button>
   </footer>
 </div>
 
+<input type="file" id="cmpFile" accept=".TLL,application/octet-stream" style="display:none">
 <div class="sheet-wrap" id="sheet"></div>
 <div id="refbanner"></div>
 <div id="toast"></div>
@@ -602,6 +623,7 @@ footer {
     var out = [];
     var modified = Object.create(null);
     var moved = Object.create(null);
+    var renamed = Object.create(null);
     var numOf = Object.create(null);
 
     for (var i = 0; i < doc.channels.length; i++) {
@@ -633,6 +655,15 @@ footer {
         numOf[id] = c.num === null ? null : (c.radioBit ? (c.num & 0x3FFF) : c.num);
       }
 
+      if (state.names && (id in state.names)) {
+        var nn = state.names[id];
+        if (nn != null && String(nn) !== c.name) {
+          t = patchField(t, 'channelName', JSON.stringify(String(nn)));
+          if (c.fields && c.fields['usedChName']) t = patchField(t, 'usedChName', JSON.stringify(String(nn)));
+          renamed[id] = 1;
+        }
+      }
+
       if (t !== c.text) modified[id] = 1;
       out.push(t);
     }
@@ -648,7 +679,8 @@ footer {
       jsonText: jsonText,
       numOf: numOf,
       modifiedIds: Object.keys(modified).map(Number),
-      movedIds: Object.keys(moved).map(Number)
+      movedIds: Object.keys(moved).map(Number),
+      renamedIds: Object.keys(renamed).map(Number)
     };
   }
 
@@ -675,7 +707,7 @@ footer {
 (function (root) {
   'use strict';
 
-  var ALLOWED_FIELDS = { majorNumber: 1, deleted: 1, skipped: 1, mapType: 1 };
+  var ALLOWED_FIELDS = { majorNumber: 1, deleted: 1, skipped: 1, mapType: 1, channelName: 1, usedChName: 1 };
 
   function fieldDiff(E, aText, bText) {
     var ma = E.objectMembers(aText, 0);
@@ -726,7 +758,7 @@ footer {
     if (doc2) {
       sameOrder = doc2.channels.every(function (c, i) {
         var o2 = doc.channels[i];
-        return o2 && o2.name === c.name && o2.freq === c.freq && o2.serviceType === c.serviceType;
+        return o2 && o2.freq === c.freq && o2.serviceType === c.serviceType;
       });
     }
     add('ترتيب المصفوفة زي الأصل بالحرف (مفيش قناة اتحركت مكانها)', sameOrder, sameOrder ? 'مطابق' : 'اتغيّر');
@@ -769,14 +801,16 @@ footer {
 
     // الاسم والتردد والنوع
     var nameFreqBad = [];
+    var renames = opts.expectedRenamed || {};
     if (doc2) {
       for (var k = 0; k < doc.channels.length; k++) {
         var x = doc.channels[k], y = doc2.channels[k];
-        if (x.name !== y.name || x.freq !== y.freq || x.serviceType !== y.serviceType) nameFreqBad.push(x.name);
+        var wantName = (x.id in renames) ? String(renames[x.id]) : x.name;
+        if (y.name !== wantName || x.freq !== y.freq || x.serviceType !== y.serviceType) nameFreqBad.push(x.name);
       }
     }
-    add('اسم كل قناة وترددها ونوعها زي الأصل', nameFreqBad.length === 0,
-      nameFreqBad.length ? nameFreqBad.slice(0, 5).join(', ') : 'كل القنوات');
+    add('اسم كل قناة (إلا اللي غيّرت اسمها) وترددها ونوعها زي الأصل', nameFreqBad.length === 0,
+      nameFreqBad.length ? nameFreqBad.slice(0, 5).join(', ') : ('قنوات اتغيّر اسمها: ' + Object.keys(renames).length));
 
     // الأرقام: كل قناة زي الأصل إلا اللي اتنقلت
     if (doc2) {
@@ -879,7 +913,10 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
     isNew: {},
     allowScrambled: false,
     selectMode: false,
-    sel: {}
+    sel: {},
+    fp: '',
+    broken: {},   // id -> مش شغالة
+    names: {}     // id -> اسم معدّل
   };
 
   var $ = function (s) { return document.querySelector(s); };
@@ -915,12 +952,17 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
   }
 
   function snapshot() {
-    return { deleted: Object.assign({}, S.deleted), skipped: Object.assign({}, S.skipped), num: Object.assign({}, S.num) };
+    return {
+      deleted: Object.assign({}, S.deleted), skipped: Object.assign({}, S.skipped), num: Object.assign({}, S.num),
+      broken: Object.assign({}, S.broken), names: Object.assign({}, S.names)
+    };
   }
   function restore(snap) {
     S.deleted = snap.deleted; S.skipped = snap.skipped; S.num = snap.num;
+    S.broken = snap.broken || {}; S.names = snap.names || {};
     S.dirty = true; render();
   }
+  function dispName(c) { return (c.id in S.names) ? S.names[c.id] : c.name; }
   function pushUndo(snap) { S.undoStack.push(snap); if (S.undoStack.length > 30) S.undoStack.shift(); }
 
 
@@ -987,16 +1029,93 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
     return n;
   }
   function gaps(group) {
-    var max = maxNum(group), used = {}, live = 0;
+    // الفراغات بتتحسب على القنوات الحية بس (المحذوفة بتحتفظ برقمها فمش بتعمل فراغ)
+    var max = 0, used = {}, live = 0;
     S.doc.channels.forEach(function (c) {
       if (groupOf(c) !== group || S.deleted[c.id]) return;
       live++;
-      if (S.num[c.id]) used[S.num[c.id]] = 1;
+      var n = S.num[c.id] || 0;
+      if (n) { used[n] = 1; if (n > max) max = n; }
     });
     var g = 0;
     for (var i = 1; i <= max; i++) if (!used[i]) g++;
     return { gaps: g, max: max, live: live };
   }
+
+  /* ---------- الحفظ التلقائي للمشروع ---------- */
+  var PROJ_KEY = 'lgapp.proj.';
+  var projTimer = null;
+
+  function fileFp(bytes) {
+    var h = 2166136261 >>> 0;
+    for (var i = 0; i < bytes.length; i++) { h ^= bytes[i]; h = Math.imul(h, 16777619) >>> 0; }
+    return bytes.length.toString(36) + '-' + h.toString(36);
+  }
+  function origNumOf(c) { return c.num === null ? 0 : (c.radioBit ? (c.num & 0x3FFF) : c.num); }
+  function hasEdits() {
+    if (!S.doc) return false;
+    var found = false;
+    S.doc.channels.forEach(function (c) {
+      if (found) return;
+      if (!!S.deleted[c.id] !== !!c.deleted) { found = true; return; }
+      if (!!S.skipped[c.id] !== !!c.skipped) { found = true; return; }
+      if ((S.num[c.id] || 0) !== origNumOf(c)) { found = true; return; }
+      if (!!S.broken[c.id]) { found = true; return; }
+      if ((c.id in S.names) && S.names[c.id] !== c.name) found = true;
+    });
+    return found;
+  }
+  function saveProjNow() {
+    if (!S.doc || !S.fp) return;
+    try {
+      if (!hasEdits()) { localStorage.removeItem(PROJ_KEY + S.fp); return; }
+      localStorage.setItem(PROJ_KEY + S.fp, JSON.stringify({
+        t: Date.now(), name: S.fileName,
+        num: S.num, deleted: S.deleted, skipped: S.skipped, broken: S.broken, names: S.names
+      }));
+    } catch (e) {}
+  }
+  function scheduleSave() { clearTimeout(projTimer); projTimer = setTimeout(saveProjNow, 700); }
+  function loadProj(fp) {
+    try { var raw = localStorage.getItem(PROJ_KEY + fp); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  }
+  function applyProj(p) {
+    if (!p || !S.doc) return 0;
+    var n = 0;
+    S.doc.channels.forEach(function (c) {
+      var id = c.id;
+      if (p.num && id in p.num) { S.num[id] = p.num[id]; n++; }
+      S.deleted[id] = !!(p.deleted && p.deleted[id]);
+      S.skipped[id] = !!(p.skipped && p.skipped[id]);
+      S.broken[id] = !!(p.broken && p.broken[id]);
+      if (p.names && (id in p.names)) S.names[id] = p.names[id];
+    });
+    return n;
+  }
+  function showSavedStrip(p) {
+    var el = $('#savedstrip');
+    if (!el) return;
+    var d = new Date(p.t || Date.now());
+    var when = d.toLocaleDateString('ar-EG') + ' ' + d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+    el.innerHTML = '<span style="flex:1">فيه شغل محفوظ من <b>' + esc(when) + '</b> — تعديلاتك رجعت زي ما هي.</span>' +
+      '<button id="btnResetProj">ابدأ من الملف الأصلي</button>';
+    el.style.display = 'flex';
+    var b = $('#btnResetProj');
+    if (b) b.onclick = function () {
+      try { localStorage.removeItem(PROJ_KEY + S.fp); } catch (e) {}
+      S.deleted = {}; S.skipped = {}; S.num = {}; S.broken = {}; S.names = {};
+      S.doc.channels.forEach(function (c) {
+        S.deleted[c.id] = c.deleted;
+        S.skipped[c.id] = c.skipped;
+        S.num[c.id] = origNumOf(c);
+      });
+      S.dirty = false; S.undoStack = [];
+      hideSavedStrip();
+      render();
+      toast('رجعنا لحالة الملف الأصلي');
+    };
+  }
+  function hideSavedStrip() { var el = $('#savedstrip'); if (el) { el.style.display = 'none'; el.innerHTML = ''; } }
 
   /* ---------- فتح الملف ---------- */
   function openFile(file) {
@@ -1011,7 +1130,7 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
           if (doc.missingFields.length) throw E.TllError('الملف مش فيه الحقول الأساسية: ' + doc.missingFields.join(', '));
           S.doc = doc;
           S.fileName = file.name;
-          S.deleted = {}; S.skipped = {}; S.num = {};
+          S.deleted = {}; S.skipped = {}; S.num = {}; S.broken = {}; S.names = {};
           doc.channels.forEach(function (c) {
             S.deleted[c.id] = c.deleted;
             S.skipped[c.id] = c.skipped;
@@ -1020,6 +1139,9 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
           S.isNew = markNew(doc);
           REF.match = null;
           S.refState = null;
+          S.fp = fileFp(bytes);
+          var saved = loadProj(S.fp);
+          if (saved) { applyProj(saved); showSavedStrip(saved); } else { hideSavedStrip(); }
           fillPkgs();
           S.dirty = false; S.filter = 'tv'; S.q = '';
           $('#start').style.display = 'none';
@@ -1056,8 +1178,9 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
     var out = [];
     S.doc.channels.forEach(function (c) {
       var del = !!S.deleted[c.id];
-      if (filter === 'new') { if (!S.isNew[c.id]) return; }
+      if (filter === 'new') { if (!S.isNew[c.id] || del) return; }
       else if (filter === 'deleted') { if (!del) return; }
+      else if (filter === 'broken') { if (del || !S.broken[c.id]) return; }
       else {
         if (del) return;
         if (filter === 'tv' && c.kind === 'radio') return;
@@ -1065,8 +1188,8 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
       }
       if (q) {
         var s = q.toLowerCase();
-        if (String(c.name).toLowerCase().indexOf(s) < 0 && String(c.freq).indexOf(s) < 0 &&
-            String(S.num[c.id]).indexOf(s) < 0) return;
+        if (String(dispName(c)).toLowerCase().indexOf(s) < 0 && String(c.freq).indexOf(s) < 0 &&
+            String(S.num[c.id]).indexOf(s) < 0 && String(origNumOf(c)).indexOf(s) < 0) return;
       }
       out.push(c);
     });
@@ -1103,6 +1226,7 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
       if (c.kind === 'radio') badges += '<span class="badge b-radio">راديو</span>';
       if (isDel) badges += '<span class="badge b-del">محذوفة</span>';
       if (S.skipped[id]) badges += '<span class="badge b-skip">متخطاة</span>';
+      if (S.broken[id]) badges += '<span class="badge b-broken">مش شغالة</span>';
       if (c.scrambled) badges += '<span class="badge b-scr">مشفّرة</span>';
       if (c.invisible) badges += '<span class="badge b-inv">مخفية</span>';
 
@@ -1113,7 +1237,7 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
       row.innerHTML =
         lead +
         '<div class="num' + (c.radioBit ? ' radio' : '') + '">' + numHtml + '</div>' +
-        '<div class="main"><div class="name">' + esc(c.name || '(بدون اسم)') + '</div>' +
+        '<div class="main"><div class="name">' + esc(dispName(c) || '(بدون اسم)') + '</div>' +
         '<div class="meta"><span dir="ltr">' + esc(c.freq) + ' MHz</span>' + badges + '</div></div>' +
         '<div class="menu" data-menu="1">⋯</div>';
 
@@ -1140,10 +1264,13 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
       if (c.scrambled) scr++;
     });
     var gTv = gaps('tv'), gRad = gaps('radio');
+    var brokenN = 0;
+    S.doc.channels.forEach(function (c) { if (S.broken[c.id] && !S.deleted[c.id]) brokenN++; });
     $('#stats').innerHTML =
       '<span class="stat">تلفزيون <b>' + tv + '</b></span>' +
       '<span class="stat">راديو <b>' + rad + '</b></span>' +
       '<span class="stat">محذوفة <b>' + del + '</b></span>' +
+      '<span class="stat">مش شغالة <b>' + brokenN + '</b></span>' +
       '<span class="stat">أرقام فاضية <b>' + (gTv.gaps + gRad.gaps) + '</b></span>';
     $('#fcount').textContent = items.length + ' ظاهرة';
     var newN = 0;
@@ -1154,6 +1281,7 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
       var bsm = $('#btnSelMove');
       if (bsm) bsm.textContent = selN ? ('نقل المحدد (' + selN + ') إلى رقم') : 'نقل المحدد إلى رقم';
     }
+    scheduleSave();
   }
 
 
@@ -1282,6 +1410,8 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
       if (kind === 'deleted') {
         if (value && !S.deleted[id]) { S.deleted[id] = true; n++; }
         else if (!value && S.deleted[id]) { S.deleted[id] = false; if (!S.num[id]) S.num[id] = nextFreeNum(groupOf(chById(id))); n++; }
+      } else if (kind === 'broken') {
+        if (!!S.broken[id] !== !!value) { S.broken[id] = !!value; n++; }
       } else {
         if (!!S.skipped[id] !== !!value) { S.skipped[id] = !!value; n++; }
       }
@@ -1610,6 +1740,8 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
       am.textContent = 'أضف الناقص (' + rest + ')';
     }
     $('#refstat').textContent = 'مطابق ' + have + ' من ' + tot + ' (' + Math.round(have * 100 / tot) + '%)';
+    var pm = $('#btnPkgMove');
+    if (pm) pm.style.display = (REF.pkg >= 0) ? '' : 'none';
     renderRefSource();
     var note = $('#refnote');
     if (note && window.REF) {
@@ -1782,7 +1914,14 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
     $('#btnTools').addEventListener('click', openToolsSheet);
     $('#btnSelDel').addEventListener('click', function () { bulkSet('deleted', true); });
     $('#btnSelSkip').addEventListener('click', function () { bulkSet('skipped', true); });
+    $('#btnSelBroken').addEventListener('click', function () { bulkSet('broken', true); });
     $('#btnAddMissing').addEventListener('click', openAddMissing);
+    $('#btnPkgMove').addEventListener('click', openPkgMove);
+    $('#cmpFile').addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0];
+      if (f) compareWith(f);
+      e.target.value = '';
+    });
     $('#btnSource').addEventListener('click', function () {
       openSheet('المصدر', '<p class="s">قايمة النايل سات على masrawysat.com/chs/nilesat.php — تحديث 2026-12-31.</p>' +
         '<a class="item" href="https://masrawysat.com/chs/nilesat.php" target="_blank" rel="noopener" style="display:flex;justify-content:center">افتح المصدر</a>' +
@@ -1895,6 +2034,10 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
   /* ---------------- النافذة السفلية ---------------- */
   function openSheet(title, html) {
     var w = $('#sheet');
+    // أي إشعار طاير بيتشال عشان ميزحمش أزرار الشيت
+    var t = $('#toast');
+    if (t) { t.classList.remove('on'); t.innerHTML = ''; }
+    clearTimeout(toastTimer);
     w.innerHTML = '<div class="sheet"><h3>' + esc(title) + '</h3>' + html + '</div>';
     w.classList.add('on');
     return w;
@@ -1932,6 +2075,8 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
         ? '<div class="item" style="opacity:.55;justify-content:center">قناة مشفّرة — فعّل «اسمح بالمشفّر» من شيت أضف الناقص</div>'
         : '<button class="item" id="dodel">' + (isDel ? 'استرجاع القناة' : 'حذف القناة') + '</button>') +
       '<button class="item" id="doskip">' + (S.skipped[id] ? 'إلغاء التخطي' : 'تخطي القناة') + '</button>' +
+      '<button class="item" id="dobroken">' + (S.broken[id] ? 'شيل علامة «مش شغالة»' : 'علّمها «مش شغالة»') + '</button>' +
+      '<button class="item" id="dorename">اسم القناة</button>' +
       '<button class="item" id="doinfo">معلومات القناة</button>' +
       '<button class="close" id="doclose">إغلاق</button>';
 
@@ -1966,6 +2111,33 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
       closeSheet();
       render();
       toast(S.skipped[id] ? 'القناة اتخطّت' : 'التخطي اتلغى', 'تراجع', function () { restore(snap); });
+    };
+
+    $('#dobroken').onclick = function () {
+      var snap = snapshot(); pushUndo(snap);
+      S.broken[id] = !S.broken[id];
+      S.dirty = true;
+      closeSheet(); render();
+      toast(S.broken[id] ? 'اتعلّمت «مش شغالة»' : 'شيلنا العلامة', 'تراجع', function () { restore(snap); });
+    };
+
+    $('#dorename').onclick = function () {
+      openSheet('اسم القناة',
+        '<p class="s">الاسم الحالي: ' + esc(c.name || '(بدون اسم)') + '</p>' +
+        '<input type="text" id="newName" value="' + esc(S.names[id] != null ? S.names[id] : (c.name || '')) + '">' +
+        '<button class="item" id="renameGo" style="justify-content:center">حفظ الاسم</button>' +
+        '<button class="close" id="renameCancel">إلغاء</button>');
+      $('#renameCancel').onclick = function () { openMenu(id); };
+      $('#renameGo').onclick = function () {
+        var v = String($('#newName').value || '').replace(/\s+/g, ' ').trim();
+        if (!v) { toast('اكتب اسم'); return; }
+        var snap = snapshot(); pushUndo(snap);
+        if (v === c.name) delete S.names[id]; else S.names[id] = v;
+        S.dirty = true;
+        closeSheet(); render();
+        if (REF.mode === 'ref') renderRef();
+        toast('اتغيّر الاسم لـ «' + v + '»', 'تراجع', function () { restore(snap); });
+      };
     };
 
     $('#doinfo').onclick = function () {
@@ -2082,8 +2254,9 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
 
 
   /* ---------------- الجديد (سجل النسخ) ---------------- */
-  var APP_VER = 7;
+  var APP_VER = 8;
   var CHANGELOG = [
+    ['v8', 'حفظ تلقائي للمشروع، نسخة احتياطية تنزل كملف، ترتيب باقة ككتلة من تاب المرجع، بحث برقم القناة، مقارنة بملف TLL تاني، تعليم «مش شغالة» مع فلتر وحذف جماعي، كشف المكرر، ملء الفراغات في الترقيم، تغيير اسم القناة، وتقرير قبل التصدير.'],
     ['v7', '«أضف الناقص»، حذف وتخطي المحدد، نسخ احتياطية تلقائية، زر الفروق، تصدير CSV، تحديث المرجع أوتوماتيك مع إشعار.'],
     ['v6', 'تاب «المرجع»: قايمة النايل سات من مصراوي سات مع مقارنة بملفك.'],
     ['v5', 'خانة «جديد» في الهيدر مع فلتر.'],
@@ -2115,6 +2288,198 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
     setTimeout(function () { openChangelog(); }, 500);
   }
 
+  /* ---------------- «مش شغالة» ---------------- */
+  function brokenCount() {
+    var n = 0;
+    if (!S.doc) return 0;
+    S.doc.channels.forEach(function (c) { if (S.broken[c.id] && !S.deleted[c.id]) n++; });
+    return n;
+  }
+  function deleteBroken() {
+    if (!S.doc) return;
+    var ids = S.doc.channels.filter(function (c) { return S.broken[c.id] && !S.deleted[c.id]; }).map(function (c) { return c.id; });
+    if (!ids.length) { toast('مفيش قنوات متعلّمة «مش شغالة»'); return; }
+    var snap = snapshot(); pushUndo(snap);
+    ids.forEach(function (id) { S.deleted[id] = true; });
+    S.dirty = true;
+    render();
+    toast('اتحذفت ' + ids.length + ' قناة مش شغالة', 'تراجع', function () { restore(snap); });
+  }
+
+  /* ---------------- ملء الفراغات في الترقيم ---------------- */
+  function fillGaps() {
+    if (!S.doc) return;
+    var snap = snapshot(); pushUndo(snap);
+    var changed = 0;
+    ['tv', 'radio'].forEach(function (grp) {
+      var list = S.doc.channels.filter(function (c) { return !S.deleted[c.id] && groupOf(c) === grp; })
+        .sort(function (a, b) {
+          var na = S.num[a.id] || 1e9, nb = S.num[b.id] || 1e9;
+          if (na !== nb) return na - nb;
+          return a.id - b.id;
+        });
+      list.forEach(function (c, i) {
+        if ((S.num[c.id] || 0) !== i + 1) { S.num[c.id] = i + 1; changed++; }
+      });
+    });
+    S.dirty = true;
+    render();
+    if (!changed) { toast('الأرقام متسلسلة أصلاً'); return; }
+    toast('اتظبطت ' + changed + ' قناة — الأرقام بقت متسلسلة', 'تراجع', function () { restore(snap); });
+  }
+
+  /* ---------------- كشف المكرر ---------------- */
+  function dupGroups() {
+    if (!S.doc) return [];
+    var map = Object.create(null), out = [];
+    S.doc.channels.forEach(function (c) {
+      if (S.deleted[c.id]) return;
+      var k = normName(dispName(c)) + '|' + c.freq;
+      if (!map[k]) { map[k] = []; out.push(map[k]); }
+      map[k].push(c);
+    });
+    return out.filter(function (g) { return g.length > 1; });
+  }
+  function openDupes() {
+    var groups = dupGroups();
+    var html = '<p class="s">قنوات بنفس الاسم والتردد. سيب واحدة واحذف الباقي، أو احذف الزيادة في الكل مرة واحدة.</p>';
+    if (!groups.length) html += '<div class="verdict ok">مفيش تكرار</div>';
+    groups.forEach(function (g, gi) {
+      g.sort(function (a, b) { return (S.num[a.id] || 0) - (S.num[b.id] || 0); });
+      var nums = g.map(function (c) { return (S.num[c.id] || '—'); }).join(' · ');
+      html += '<div class="cmprow"><b>' + esc(dispName(g[0]) || '(بدون اسم)') + '</b> <span dir="ltr">' + esc(g[0].freq) + ' MHz</span>' +
+        '<br><span style="opacity:.75">' + g.length + ' نسخة — أرقام: ' + esc(nums) + '</span>' +
+        '<br><button class="item" data-dup="' + gi + '" style="margin-top:6px;justify-content:center">سيب واحدة واحذف ' + (g.length - 1) + '</button></div>';
+    });
+    if (groups.length) html += '<button class="item" id="dupAll" style="justify-content:center">احذف الزيادة في الكل (' + groups.length + ')</button>';
+    html += '<button class="close" id="dupClose">إغلاق</button>';
+    openSheet('كشف المكرر', html);
+    $('#dupClose').onclick = closeSheet;
+    function killGroups(gs) {
+      var snap = snapshot(); pushUndo(snap);
+      var n = 0;
+      gs.forEach(function (g) {
+        g.sort(function (a, b) { return (S.num[a.id] || 1e9) - (S.num[b.id] || 1e9); });
+        g.slice(1).forEach(function (c) { if (!S.deleted[c.id]) { S.deleted[c.id] = true; n++; } });
+      });
+      S.dirty = true; closeSheet(); render();
+      toast('اتحذفت ' + n + ' قناة مكررة', 'تراجع', function () { restore(snap); });
+    }
+    $$('[data-dup]').forEach(function (b) {
+      b.onclick = function () { killGroups([groups[Number(b.dataset.dup)]]); };
+    });
+    if ($('#dupAll')) $('#dupAll').onclick = function () { killGroups(groups); };
+  }
+
+  /* ---------------- ترتيب باقة ككتلة من تاب المرجع ---------------- */
+  function openPkgMove() {
+    if (!window.REF || !S.doc) return;
+    if (REF.pkg < 0) { toast('اختار باقة الأول'); return; }
+    var st = computeRefState();
+    S.refState = st;
+    var rows = window.REF.c, ids = [];
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i][4] !== REF.pkg) continue;
+      if (st[i] && st[i].st === 'have' && st[i].id != null) ids.push(st[i].id);
+    }
+    if (!ids.length) { toast('مفيش قنوات من الباقة دي في ملفك'); return; }
+    // التلفزيون والراديو ترقيمهم منفصل — ننقل مجموعة واحدة بس
+    var tvIds = ids.filter(function (id) { return groupOf(chById(id)) === 'tv'; });
+    var use = tvIds.length ? tvIds : ids;
+    var skippedRadio = ids.length - use.length;
+    var pk = window.REF.p[REF.pkg];
+    var minNum = 0;
+    use.forEach(function (id) { var n = S.num[id] || 0; if (n && (!minNum || n < minNum)) minNum = n; });
+    var html = '<p class="s">باقة «' + esc(pk) + '» — ' + use.length + ' قناة موجودة عندك هتتنقل ككتلة واحدة بنفس ترتيبها.' +
+      (skippedRadio ? '<br>(' + skippedRadio + ' قناة راديو في الباقة مش هتتنقل — الراديو ليه ترقيم منفصل)' : '') + '</p>' +
+      '<input type="number" id="pkgTarget" min="1" value="' + (minNum || 1) + '">' +
+      '<button class="item" id="pkgGo" style="justify-content:center">انقل الباقة تبدأ من الرقم ده</button>' +
+      '<button class="close" id="pkgClose">إلغاء</button>';
+    openSheet('نقل باقة ككتلة', html);
+    $('#pkgClose').onclick = closeSheet;
+    $('#pkgGo').onclick = function () {
+      var t = parseInt($('#pkgTarget').value, 10);
+      closeSheet();
+      moveBlock(use, t);
+    };
+  }
+
+  /* ---------------- نسخة احتياطية تنزل كملف ---------------- */
+  function backupFile() {
+    if (!S.doc) { toast('افتح ملف الأول'); return; }
+    var built = E.build(S.doc, buildState());
+    var stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    download(built.bytes, 'GlobalClone00001-backup-' + stamp + '.TLL');
+    var meta = {
+      app: 'LG channel order', v: APP_VER, at: new Date().toISOString(),
+      file: S.fileName, fp: S.fp,
+      state: { num: S.num, deleted: S.deleted, skipped: S.skipped },
+      browserBackups: loadBk().map(function (b) { return { t: b.t, label: b.label, size: b.size }; })
+    };
+    setTimeout(function () {
+      download(new TextEncoder().encode(JSON.stringify(meta)), 'channel-state-' + stamp + '.json', 'application/json');
+    }, 700);
+    toast('بنزّل الملف وحالة التعديلات كملفين');
+  }
+
+  /* ---------------- مقارنة بملف تاني ---------------- */
+  function compareWith(file) {
+    if (!file) return;
+    if (!S.doc) { toast('افتح ملفك الأول'); return; }
+    busy(true, 'بقارن…');
+    var fr = new FileReader();
+    fr.onload = function () {
+      var other;
+      try { other = E.parse(new Uint8Array(fr.result)); }
+      catch (err) { busy(false); showError(err); return; }
+      busy(false);
+
+      var mine = Object.create(null), theirs = Object.create(null);
+      S.doc.channels.forEach(function (c) {
+        if (S.deleted[c.id]) return;
+        var k = identityOf(c);
+        (mine[k] = mine[k] || []).push(c);
+      });
+      other.channels.forEach(function (c) {
+        if (c.deleted) return;
+        var k = identityOf(c);
+        (theirs[k] = theirs[k] || []).push(c);
+      });
+
+      var onlyMine = [], onlyTheirs = [], moved = [];
+      Object.keys(mine).forEach(function (k) {
+        var a = mine[k], b = theirs[k];
+        if (!b) { onlyMine.push(a[0]); return; }
+        var na = S.num[a[0].id] || 0;
+        var nb = b[0].num === null ? 0 : (b[0].radioBit ? (b[0].num & 0x3FFF) : b[0].num);
+        if (na !== nb) moved.push([a[0], nb, na]);
+      });
+      Object.keys(theirs).forEach(function (k) { if (!mine[k]) onlyTheirs.push(theirs[k][0]); });
+
+      function rowsHtml(arr, fmt, cap) {
+        var out = '';
+        arr.slice(0, cap).forEach(function (c) { out += '<div class="cmprow">' + fmt(c) + '</div>'; });
+        if (arr.length > cap) out += '<div class="cmprow" style="opacity:.6">و' + (arr.length - cap) + ' كمان…</div>';
+        return out || '<div class="cmprow" style="opacity:.6">مفيش</div>';
+      }
+      var html =
+        '<p class="s">مقارنة بملف: <b>' + esc(file.name) + '</b> · ' + other.channels.length + ' قناة فيه</p>' +
+        '<div class="verdict ok">في ملفك بس: ' + onlyMine.length + ' · في التاني بس: ' + onlyTheirs.length +
+          ' · اتنقل رقمه: ' + moved.length + '</div>' +
+        '<h3 style="margin-top:12px">في ملفك ومش في التاني (' + onlyMine.length + ')</h3>' +
+        rowsHtml(onlyMine, function (c) { return '<span dir="ltr">' + (S.num[c.id] || '—') + '</span> · ' + esc(c.name || '(بدون اسم)'); }, 40) +
+        '<h3 style="margin-top:12px">في التاني ومش في ملفك (' + onlyTheirs.length + ')</h3>' +
+        rowsHtml(onlyTheirs, function (c) { var n = c.num === null ? 0 : (c.radioBit ? (c.num & 0x3FFF) : c.num); return '<span dir="ltr">' + (n || '—') + '</span> · ' + esc(c.name || '(بدون اسم)'); }, 40) +
+        '<h3 style="margin-top:12px">نفس القناة برقم مختلف (' + moved.length + ')</h3>' +
+        rowsHtml(moved, function (m) { return '<span dir="ltr">' + m[1] + ' ← ' + m[2] + '</span> · ' + esc(m[0].name || '(بدون اسم)'); }, 40) +
+        '<button class="close" id="cmpClose">إغلاق</button>';
+      openSheet('مقارنة ملفين', html);
+      $('#cmpClose').onclick = closeSheet;
+    };
+    fr.onerror = function () { busy(false); showError(new Error('مش قادر أقرا الملف')); };
+    fr.readAsArrayBuffer(file);
+  }
+
   /* ---------------- أدوات ---------------- */
   function openToolsSheet() {
     var bks = loadBk();
@@ -2122,6 +2487,11 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
       '<button class="item" id="tDiffs">الفروق بين ملفي والمرجع</button>' +
       '<button class="item" id="tCsv">تصدير قايمة قنواتي (CSV)</button>' +
       '<button class="item" id="tBackup">النسخ الاحتياطية (' + bks.length + ')</button>' +
+      '<button class="item" id="tSaveFile">نزّل نسخة احتياطية كملف (TLL + حالة التعديلات)</button>' +
+      '<button class="item" id="tCompare">قارن بملف TLL تاني</button>' +
+      '<button class="item" id="tDelBroken">احذف اللي مش شغال (' + brokenCount() + ')</button>' +
+      '<button class="item" id="tFill">ملّي الفراغات في الترقيم (١..N)</button>' +
+      '<button class="item" id="tDupes">كشف المكرر (' + dupGroups().length + ' مجموعة)</button>' +
       '<button class="item" id="tNew"><span style="flex:1;text-align:start">الجديد</span>' +
         '<span class="vbadge2">الإصدار ' + APP_VER + '</span></button>' +
       '<p class="s" style="margin-top:12px">التطبيق بيحفظ نسخة احتياطية تلقائيًا قبل كل تصدير (آخر ٥ نسخ، متخزنة على جهازك بس).</p>' +
@@ -2131,6 +2501,11 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
     $('#tDiffs').onclick = openDiffs;
     $('#tCsv').onclick = function () { closeSheet(); exportCsv(); };
     $('#tBackup').onclick = openBackups;
+    $('#tSaveFile').onclick = function () { closeSheet(); backupFile(); };
+    $('#tDelBroken').onclick = function () { closeSheet(); deleteBroken(); };
+    $('#tFill').onclick = function () { closeSheet(); fillGaps(); };
+    $('#tDupes').onclick = function () { openDupes(); };
+    $('#tCompare').onclick = function () { closeSheet(); var el = $('#cmpFile'); if (el) el.click(); };
     $('#tNew').onclick = openChangelog;
   }
 
@@ -2263,11 +2638,47 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
   var LAST = { built: null, rep: null };
 
   function buildState() {
-    return { deleted: S.deleted, skipped: S.skipped, num: S.num };
+    return { deleted: S.deleted, skipped: S.skipped, num: S.num, names: S.names };
+  }
+
+  /* ---------- تقرير قبل التصدير ---------- */
+  function exportCounts() {
+    var added = 0, removed = 0, moved = 0, renamed = 0;
+    S.doc.channels.forEach(function (c) {
+      var id = c.id, del = !!S.deleted[id];
+      if (!c.deleted && del) removed++;
+      if (c.deleted && !del) added++;
+      if (!del && c.num !== null) {
+        var orig = c.radioBit ? (c.num & 0x3FFF) : c.num;
+        if ((S.num[id] || 0) !== orig) moved++;
+      }
+      if ((id in S.names) && S.names[id] !== c.name) renamed++;
+    });
+    return { added: added, removed: removed, moved: moved, renamed: renamed };
+  }
+
+  function openPreExport() {
+    var k = exportCounts();
+    var html =
+      '<p class="s">ده اللي هيتغيّر في الملف مقارنة بالملف اللي فتحته (' + esc(S.fileName) + '):</p>' +
+      '<div class="verdict ok" style="text-align:start;line-height:1.9">' +
+      'اتضافت: <b>' + k.added + '</b> · اتشالت: <b>' + k.removed + '</b> · اتنقلت: <b>' + k.moved + '</b> · اتغيّر اسمها: <b>' + k.renamed + '</b>' +
+      '</div>' +
+      (k.added + k.removed + k.moved + k.renamed === 0
+        ? '<p class="s">مفيش أي تعديل — الملف هينزل مطابق بالبايت للملف اللي فتحته.</p>' : '') +
+      '<button class="item primary" id="expGo" style="justify-content:center;background:var(--acc);color:#fff">صدّر</button>' +
+      '<button class="close" id="expCancel">إلغاء</button>';
+    openSheet('قبل التصدير', html);
+    $('#expCancel').onclick = closeSheet;
+    $('#expGo').onclick = function () { closeSheet(); doExportNow(); };
   }
 
   function doExport() {
     if (!S.doc) return;
+    openPreExport();
+  }
+
+  function doExportNow() {
     busy(true, 'بعمل الملف وبفحصه…');
     setTimeout(function () {
       var built, rep;
@@ -2279,7 +2690,9 @@ window.REF={d:"2026-12-31",s:"masrawysat.com/chs/nilesat.php (1214 channels)",p:
           var orig = c.radioBit ? (c.num & 0x3FFF) : c.num;
           if ((S.num[c.id] || 0) !== orig) expected.push(c.id);
         });
-        rep = V.verify(E, S.doc, built, { expectedChanged: expected });
+        var renamedMap = {};
+        S.doc.channels.forEach(function (c) { if ((c.id in S.names) && S.names[c.id] !== c.name) renamedMap[c.id] = S.names[c.id]; });
+        rep = V.verify(E, S.doc, built, { expectedChanged: expected, expectedRenamed: renamedMap });
       } catch (err) {
         busy(false);
         showError(err);
